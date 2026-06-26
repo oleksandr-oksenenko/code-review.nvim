@@ -70,9 +70,6 @@ Default configuration: >lua
     storage = {
       dir = vim.fn.stdpath("data") .. "/code-review.nvim",
     },
-    keymaps = {
-      enabled = true,
-    },
     export = {
       include_context = true,
       context_lines = 3,
@@ -92,24 +89,23 @@ Default configuration: >lua
 USAGE                                             *code-review.nvim-usage*
 
 Open a review from inside a Git work tree: >vim
-  :CodeReviewOpen
-  :CodeReviewOpenStaged
-  :CodeReviewOpenRange main HEAD
-  :CodeReviewOpenCommit HEAD
+  :CodeReview open
+  :CodeReview open staged
+  :CodeReview open range main HEAD
+  :CodeReview open commit HEAD
 <
 
 CodeDiff's explorer/sidebar lists changed files. Press <CR> in that explorer to
 select a file and open the best-effort CodeDiff view.
 
 Add comments: >vim
-  :CodeReviewAddComment
-  :CodeReviewAddFileComment
+  :CodeReview comment add
 <
 
 Export comments: >vim
-  :CodeReviewExportPreview
-  :CodeReviewExportClipboard
-  :CodeReviewExport review-feedback.md
+  :CodeReview export preview
+  :CodeReview export clipboard
+  :CodeReview export review-feedback.md
 <
 
 Programmatic export without a destination returns Markdown: >lua
@@ -120,61 +116,58 @@ Programmatic export without a destination returns Markdown: >lua
 COMMANDS                                          *code-review.nvim-commands*
 
 Workspace commands: >vim
-  :CodeReviewOpen
+  :CodeReview open
       Open a review for unstaged working-tree changes.
-  :CodeReviewOpenStaged
+  :CodeReview open staged
       Open a review for staged changes.
-  :CodeReviewOpenRange {base} {target}
+  :CodeReview open range {base} {target}
       Open a revision range review. Uses base...target by default.
-  :CodeReviewOpenCommit {commit}
+  :CodeReview open commit {commit}
       Open a single commit review.
-  :CodeReviewClose
+  :CodeReview close
       Close the review workspace and clear in-memory state.
-  :CodeReviewRefresh
+  :CodeReview refresh
       Rediscover changed files and refresh the session and CodeDiff explorer.
 <
 
 Comment commands: >vim
-  :CodeReviewAddComment
+  :CodeReview comment add
       Add a line comment, or a range comment with a visual range.
-  :CodeReviewAddFileComment
-      Add a file-level comment.
-  :CodeReviewEditComment
+  :CodeReview comment edit
       Edit the comment under the cursor.
-  :CodeReviewDeleteComment
+  :CodeReview comment delete
       Delete the comment under the cursor.
-  :CodeReviewToggleResolved
+  :CodeReview comment resolve
       Toggle the comment under the cursor resolved/open.
-  :CodeReviewShowComment
+  :CodeReview comment show
       Show the comment under the cursor in a float.
-  :CodeReviewNextComment
+  :CodeReview comment next
       Jump to the next comment.
-  :CodeReviewPrevComment
+  :CodeReview comment prev
       Jump to the previous comment.
 <
 
 Export and session commands: >vim
-  :CodeReviewExport [path]
-      Write Markdown to path. Without path, the Lua call returns Markdown but
-      the Ex command does not display output.
-  :CodeReviewExportClipboard
+  :CodeReview export [path]
+      Write Markdown to path. Without path, open a preview split.
+  :CodeReview export clipboard
       Copy Markdown to the + and unnamed registers.
-  :CodeReviewExportPreview
+  :CodeReview export preview
       Open Markdown in a scratch preview split.
-  :CodeReviewSessions
+  :CodeReview sessions
       List persisted sessions.
-  :CodeReviewClear
+  :CodeReview clear
       Delete persisted session JSON files and clear active state.
-  :CodeReviewHealth
+  :CodeReview health
       Run :checkhealth code-review.
 <
 
 ==============================================================================
 KEYMAPS                                           *code-review.nvim-keymaps*
 
-Review-buffer keymaps are buffer-local and can be disabled with: >lua
-  require("code-review").setup({ keymaps = { enabled = false } })
-<
+code-review.nvim does not install review-buffer keymaps by default. Use the
+:CodeReview command interface for review actions. CodeDiff explorer mappings
+come from CodeDiff itself.
 
 CodeDiff explorer/sidebar mappings:
                                                         *code-review-sidebar-keys*
@@ -182,19 +175,7 @@ CodeDiff explorer/sidebar mappings:
   i       Toggle CodeDiff list/tree view
   zR/zM   Open / close CodeDiff tree folds
 
-Diff/review buffer mappings:
-                                                          *code-review-diff-keys*
-  a       Add line comment
-  v_a     Add range comment from Visual mode
-  A       Add file comment
-  e       Edit comment under cursor
-  d       Delete comment under cursor
-  R       Toggle resolved/open
-  K       Show comment under cursor
-  ]f      Next changed file
-  [f      Previous changed file
-  ]c      Next review comment
-  [c      Previous review comment
+Comment popups opened by :CodeReview comment show can be closed with q or <Esc>.
 
 ==============================================================================
 SESSIONS                                          *code-review.nvim-sessions*
@@ -211,7 +192,7 @@ Comment changes save immediately. Stored data includes repository and target
 metadata, changed files, comments, anchors, snippets when available, timestamps,
 and resolved state.
 
-Use :CodeReviewSessions to list sessions and :CodeReviewClear to remove all
+Use :CodeReview sessions to list sessions and :CodeReview clear to remove all
 persisted sessions from the configured storage directory.
 
 ==============================================================================
@@ -276,7 +257,7 @@ Run: >vim
 <
 
 or: >vim
-  :CodeReviewHealth
+  :CodeReview health
 <
 
 The health check reports Neovim, Git, current work-tree status, CodeDiff,
@@ -290,8 +271,8 @@ TROUBLESHOOTING                         *code-review.nvim-troubleshooting*
 
 No changed files are shown:
 - Confirm Neovim is inside a Git work tree.
-- :CodeReviewOpen uses git diff and does not include untracked files yet.
-- Use :CodeReviewOpenStaged for staged changes.
+- :CodeReview open uses git diff and does not include untracked files yet.
+- Use :CodeReview open staged for staged changes.
 - For ranges, verify both revisions exist with git rev-parse.
 
 CodeDiff does not open:
@@ -305,8 +286,8 @@ Comments appear on the wrong line:
   Anchors are best-effort and can be approximate after large edits.
 
 Export command appears to do nothing:
-- Use :CodeReviewExportPreview, :CodeReviewExportClipboard, or pass a path to
-  :CodeReviewExport. The no-path Ex command has no visible output.
+- Use :CodeReview export preview, :CodeReview export clipboard, or pass a path to
+  :CodeReview export.
 
 Sessions are missing or stale:
 - Check storage.dir and :checkhealth code-review.

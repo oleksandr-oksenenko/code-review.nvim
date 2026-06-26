@@ -25,7 +25,9 @@ local function setup_codediff_autocmds()
       local path = args.data and args.data.path
       if path and path ~= "" then
         state.current_file = path
-        pcall(require("code-review.comments").render, path)
+        vim.schedule(function()
+          pcall(require("code-review.comments").render, path)
+        end)
       end
     end,
   })

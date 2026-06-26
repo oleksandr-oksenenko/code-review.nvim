@@ -224,7 +224,22 @@ function M.list(filter)
   return result
 end
 
-function M.under_cursor()
+local function cursor_match(comment, file, line, side)
+  local anchor = comment.anchor or {}
+  if anchor.file ~= file then
+    return false
+  end
+  if anchor.scope == "file" then
+    return "fallback"
+  end
+  return line
+    and anchor.line_start
+    and line >= anchor.line_start
+    and line <= (anchor.line_end or anchor.line_start)
+    and (not side or not anchor.side or anchor.side == "none" or anchor.side == side)
+end
+
+function M.under_cursor_all()
   local session = state.session
   if not session then
     return nil, "no active code review session"
@@ -233,24 +248,31 @@ function M.under_cursor()
   local file = cursor_anchor.file
   local line = cursor_anchor.line_start
   local side = cursor_anchor.side
-  local fallback = nil
+  local matches = {}
+  local fallback = {}
   for _, comment in ipairs(session.comments or {}) do
-    local anchor = comment.anchor or {}
-    if anchor.file == file then
-      if anchor.scope == "file" then
-        fallback = fallback or comment
-      elseif
-        line
-        and anchor.line_start
-        and line >= anchor.line_start
-        and line <= (anchor.line_end or anchor.line_start)
-        and (not side or not anchor.side or anchor.side == "none" or anchor.side == side)
-      then
-        return comment
-      end
+    local matched = cursor_match(comment, file, line, side)
+    if matched == true then
+      table.insert(matches, comment)
+    elseif matched == "fallback" then
+      table.insert(fallback, comment)
     end
   end
-  return fallback, fallback and nil or "no comment under cursor"
+  if #matches > 0 then
+    return matches
+  end
+  if #fallback > 0 then
+    return fallback
+  end
+  return nil, "no comment under cursor"
+end
+
+function M.under_cursor()
+  local comments, err = M.under_cursor_all()
+  if not comments then
+    return nil, err
+  end
+  return comments[1]
 end
 
 function M.edit(id_or_opts, callback)
@@ -389,21 +411,36 @@ function M.show(opts)
   if (config.get().rendering or {}).floats == false then
     return nil, "comment floats are disabled"
   end
-  local comment = opts.id and M.get(opts.id) or M.under_cursor()
-  if not comment then
+  local comments = nil
+  if opts.id then
+    local comment = M.get(opts.id)
+    comments = comment and { comment } or nil
+  else
+    comments = M.under_cursor_all()
+  end
+  if not comments then
     return nil, "no comment under cursor"
   end
 
-  local anchor = comment.anchor or {}
-  local lines = {
-    string.format(
-      "[%s] %s",
-      comment.resolved and "resolved" or comment.type,
-      anchors.format(anchor)
-    ),
-    "",
-  }
-  vim.list_extend(lines, vim.split(comment.body or "", "\n", { plain = true }))
+  local lines = {}
+  for index, comment in ipairs(comments) do
+    local anchor = comment.anchor or {}
+    if index > 1 then
+      table.insert(lines, "")
+      table.insert(lines, "---")
+      table.insert(lines, "")
+    end
+    table.insert(
+      lines,
+      string.format(
+        "[%s] %s",
+        comment.resolved and "resolved" or comment.type,
+        anchors.format(anchor)
+      )
+    )
+    table.insert(lines, "")
+    vim.list_extend(lines, vim.split(comment.body or "", "\n", { plain = true }))
+  end
   local buf = vim.api.nvim_create_buf(false, true)
   vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
   vim.bo[buf].modifiable = false
@@ -411,7 +448,8 @@ function M.show(opts)
   for _, line in ipairs(lines) do
     width = math.max(width, vim.fn.strdisplaywidth(line))
   end
-  local win = vim.api.nvim_open_win(buf, false, {
+  local previous_win = vim.api.nvim_get_current_win()
+  local win = vim.api.nvim_open_win(buf, true, {
     relative = "cursor",
     row = 1,
     col = 0,
@@ -419,7 +457,18 @@ function M.show(opts)
     height = math.min(#lines, 12),
     style = "minimal",
     border = "rounded",
+    focusable = true,
   })
+  local function close_float()
+    if vim.api.nvim_win_is_valid(win) then
+      vim.api.nvim_win_close(win, true)
+    end
+    if vim.api.nvim_win_is_valid(previous_win) then
+      vim.api.nvim_set_current_win(previous_win)
+    end
+  end
+  vim.keymap.set("n", "q", close_float, { buffer = buf, silent = true, nowait = true })
+  vim.keymap.set("n", "<Esc>", close_float, { buffer = buf, silent = true, nowait = true })
   state.windows.preview = win
   state.buffers.preview = buf
   return win, buf

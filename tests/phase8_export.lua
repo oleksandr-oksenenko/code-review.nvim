@@ -53,12 +53,13 @@ api.setup({
   },
 })
 
+assert_eq(vim.fn.exists(":CodeReview"), 2, "CodeReview command registered")
 for _, name in ipairs({
   "CodeReviewExport",
   "CodeReviewExportClipboard",
   "CodeReviewExportPreview",
 }) do
-  assert_eq(vim.fn.exists(":" .. name), 2, name .. " registered")
+  assert_eq(vim.fn.exists(":" .. name), 0, name .. " not registered")
 end
 
 local session = {
@@ -158,7 +159,7 @@ assert_eq(written_path, vim.fn.fnamemodify(path, ":p"), "file path expanded")
 assert_eq(table.concat(vim.fn.readfile(path), "\n") .. "\n", markdown, "file content")
 
 local command_path = vim.fn.tempname() .. "/command-review.md"
-vim.cmd("CodeReviewExport " .. vim.fn.fnameescape(command_path))
+vim.cmd("CodeReview export " .. vim.fn.fnameescape(command_path))
 assert_eq(vim.fn.filereadable(command_path), 1, "export command writes file")
 
 print("phase8 export checks passed")

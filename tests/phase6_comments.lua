@@ -47,6 +47,7 @@ api.setup({
   rendering = { signs = true, virtual_text = true, floats = true },
 })
 
+assert_eq(vim.fn.exists(":CodeReview"), 2, "CodeReview command registered")
 for _, name in ipairs({
   "CodeReviewAddComment",
   "CodeReviewAddFileComment",
@@ -57,7 +58,7 @@ for _, name in ipairs({
   "CodeReviewPrevComment",
   "CodeReviewShowComment",
 }) do
-  assert_eq(vim.fn.exists(":" .. name), 2, name .. " registered")
+  assert_eq(vim.fn.exists(":" .. name), 0, name .. " not registered")
 end
 
 local repo = vim.fn.tempname()
@@ -126,10 +127,48 @@ assert_eq(#loaded.comments, 2, "mutation persisted")
 local rendered = assert(comments.render("a.lua"))
 assert_eq(rendered.signs, 2, "sign markers created")
 assert_eq(rendered.virtual_text, 2, "virtual text markers created")
+for _, lhs in ipairs({ "a", "e", "R", "K", "]f", "[f", "]c", "[c", "d" }) do
+  local mapped = vim.fn.maparg(lhs, "n", false, true)
+  assert_eq(mapped.lhs, nil, lhs .. " is not mapped in review buffers")
+end
+local shown_win, shown_buf = assert(comments.show({ id = line_comment.id }))
+assert_truthy(vim.api.nvim_win_is_valid(shown_win), "comment float window opens")
+assert_eq(vim.api.nvim_get_current_win(), shown_win, "comment float takes focus")
+local float_maps = vim.api.nvim_buf_get_keymap(shown_buf, "n")
+local close_maps = {}
+for _, map in ipairs(float_maps) do
+  close_maps[map.lhs] = true
+end
+assert_truthy(close_maps.q, "comment float has q close mapping")
+assert_truthy(close_maps["<Esc>"], "comment float has escape close mapping")
+vim.cmd("normal q")
+assert_eq(vim.api.nvim_win_is_valid(shown_win), false, "q closes comment float")
+local multi_win, multi_buf = assert(comments.show())
+local multi_lines = table.concat(vim.api.nvim_buf_get_lines(multi_buf, 0, -1, false), "\n")
+assert_truthy(multi_lines:match("edited problem"), "cursor hover shows line comment")
+assert_truthy(multi_lines:match("range idea"), "cursor hover shows enclosing range comment")
+vim.api.nvim_win_close(multi_win, true)
 local marks =
   vim.api.nvim_buf_get_extmarks(buf, diff.comment_namespace(), 0, -1, { details = true })
 assert_eq(#marks, 2, "extmark count")
 assert_truthy(marks[1][4].virt_text, "virt text detail present")
+
+vim.api.nvim_buf_set_name(buf, repo .. "/a.lua")
+local review_win = vim.api.nvim_get_current_win()
+vim.cmd("rightbelow vsplit")
+local old_win = vim.api.nvim_get_current_win()
+local old_buf = vim.api.nvim_create_buf(false, true)
+vim.api.nvim_win_set_buf(old_win, old_buf)
+vim.api.nvim_buf_set_name(old_buf, "codediff:///" .. repo .. "///HEAD/a.lua")
+vim.api.nvim_set_current_win(review_win)
+local side_rendered = assert(comments.render("a.lua"))
+assert_eq(side_rendered.signs, 2, "new-side comments render only on new pane")
+assert_eq(
+  #vim.api.nvim_buf_get_extmarks(old_buf, diff.comment_namespace(), 0, -1, {}),
+  0,
+  "new-side comments do not render on old CodeDiff pane"
+)
+vim.api.nvim_win_close(old_win, true)
 
 api.setup({
   storage = { dir = storage },

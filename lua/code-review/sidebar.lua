@@ -100,25 +100,6 @@ local function valid_buf(buf)
   return buf and vim.api.nvim_buf_is_valid(buf)
 end
 
-local function set_keymaps(buf)
-  local opts = { buffer = buf, silent = true, nowait = true }
-  vim.keymap.set("n", "<CR>", function()
-    require("code-review.workspace").select_file(M.file_under_cursor())
-  end, vim.tbl_extend("force", opts, { desc = "Select changed file" }))
-  vim.keymap.set("n", "q", function()
-    require("code-review.workspace").close()
-  end, vim.tbl_extend("force", opts, { desc = "Close code review" }))
-  vim.keymap.set("n", "r", function()
-    require("code-review.workspace").refresh()
-  end, vim.tbl_extend("force", opts, { desc = "Refresh code review" }))
-  vim.keymap.set("n", "]f", function()
-    require("code-review.workspace").next_file()
-  end, vim.tbl_extend("force", opts, { desc = "Next changed file" }))
-  vim.keymap.set("n", "[f", function()
-    require("code-review.workspace").prev_file()
-  end, vim.tbl_extend("force", opts, { desc = "Previous changed file" }))
-end
-
 local function ensure_buffer()
   if valid_buf(state.buffers.sidebar) then
     return state.buffers.sidebar
@@ -132,7 +113,6 @@ local function ensure_buffer()
   vim.bo[buf].filetype = "code-review-sidebar"
   vim.bo[buf].modifiable = false
   vim.api.nvim_buf_set_name(buf, "code-review://sidebar")
-  set_keymaps(buf)
   return buf
 end
 

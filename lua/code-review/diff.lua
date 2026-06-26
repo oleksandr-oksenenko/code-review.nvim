@@ -88,46 +88,6 @@ local function remember_diff_window(before)
   end
 end
 
-local function set_comment_keymaps(buf)
-  if not valid_buf(buf) or (config.get().keymaps or {}).enabled == false then
-    return
-  end
-  local opts = { buffer = buf, silent = true, nowait = true }
-  vim.keymap.set("n", "a", function()
-    require("code-review").add_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Add review comment" }))
-  vim.keymap.set("x", "a", function()
-    vim.cmd("'<,'>CodeReviewAddComment")
-  end, vim.tbl_extend("force", opts, { desc = "Add range review comment" }))
-  vim.keymap.set("n", "A", function()
-    require("code-review").add_comment({ scope = "file" })
-  end, vim.tbl_extend("force", opts, { desc = "Add file review comment" }))
-  vim.keymap.set("n", "e", function()
-    require("code-review").edit_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Edit review comment" }))
-  vim.keymap.set("n", "d", function()
-    require("code-review").delete_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Delete review comment" }))
-  vim.keymap.set("n", "R", function()
-    require("code-review").toggle_resolved()
-  end, vim.tbl_extend("force", opts, { desc = "Toggle review comment resolved" }))
-  vim.keymap.set("n", "]f", function()
-    require("code-review.workspace").next_file()
-  end, vim.tbl_extend("force", opts, { desc = "Next changed file" }))
-  vim.keymap.set("n", "[f", function()
-    require("code-review.workspace").prev_file()
-  end, vim.tbl_extend("force", opts, { desc = "Previous changed file" }))
-  vim.keymap.set("n", "]c", function()
-    require("code-review").next_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Next review comment" }))
-  vim.keymap.set("n", "[c", function()
-    require("code-review").prev_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Previous review comment" }))
-  vim.keymap.set("n", "K", function()
-    require("code-review").show_comment()
-  end, vim.tbl_extend("force", opts, { desc = "Show review comment" }))
-end
-
 local function unsupported(message)
   return nil, message or "CodeDiff integration is unavailable"
 end
@@ -210,7 +170,6 @@ local function open_with_public_command(session, file)
   end
 
   remember_diff_window(before)
-  set_comment_keymaps(state.buffers.diff)
   pcall(require("code-review.comments").render, file.path)
   return {
     provider = "codediff",
@@ -292,7 +251,6 @@ function M.open_explorer(session)
     return nil, err
   end
   remember_diff_window(before)
-  set_comment_keymaps(state.buffers.diff)
   return result
 end
 
@@ -429,59 +387,146 @@ local function marker_text(comment)
   return string.format("● %s%s", status, body ~= "" and ": " .. body or "")
 end
 
-function M.render_comment_markers(file, comments)
-  local buf = state.buffers.diff
+local function codediff_file_from_url(bufname)
+  local _, _, path = tostring(bufname or ""):match("^codediff:///(.-)///([^/]+)/(.+)$")
+  return path
+end
+
+local function is_codediff_buffer(buf)
+  return tostring(vim.api.nvim_buf_get_name(buf)):match("^codediff:///") ~= nil
+end
+
+local function buffer_file(session, buf)
   if not valid_buf(buf) then
-    buf = vim.api.nvim_get_current_buf()
+    return nil
   end
-  if not valid_buf(buf) then
+
+  local name = vim.api.nvim_buf_get_name(buf)
+  local codediff_path = codediff_file_from_url(name)
+  if codediff_path and codediff_path ~= "" then
+    return codediff_path
+  end
+
+  return relative_to_repo(session, name)
+end
+
+local function marker_buffers(file)
+  local session = state.session
+  local entries = {}
+  local seen = {}
+  local has_working_file_buffer = false
+
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if file and buffer_file(session, buf) == file and not is_codediff_buffer(buf) then
+      has_working_file_buffer = true
+      break
+    end
+  end
+
+  local function add(buf)
+    if valid_buf(buf) and not seen[buf] then
+      local side = nil
+      if file and buffer_file(session, buf) == file then
+        side = (has_working_file_buffer and is_codediff_buffer(buf)) and "old" or "new"
+      end
+      table.insert(entries, { buf = buf, side = side })
+      seen[buf] = true
+    end
+  end
+
+  for _, win in ipairs(vim.api.nvim_list_wins()) do
+    local buf = vim.api.nvim_win_get_buf(win)
+    if not file or buffer_file(session, buf) == file then
+      add(buf)
+    end
+  end
+
+  if #entries == 0 then
+    add(state.buffers.diff)
+  end
+  if #entries == 0 then
+    add(vim.api.nvim_get_current_buf())
+  end
+
+  return entries
+end
+
+local function place_marker(buf, comment, rendering)
+  local line_count = math.max(vim.api.nvim_buf_line_count(buf), 1)
+  local line = math.min(marker_line(comment), line_count - 1)
+  local opts = {
+    hl_group = comment.resolved and "Comment" or "DiagnosticInfo",
+    right_gravity = false,
+  }
+
+  local wants_virtual_text = rendering.virtual_text ~= false
+  local wants_sign = rendering.signs ~= false
+  if wants_virtual_text then
+    opts.virt_text =
+      { { marker_text(comment), comment.resolved and "Comment" or "DiagnosticInfo" } }
+    opts.virt_text_pos = "eol"
+  end
+  if wants_sign then
+    opts.sign_text = comment.resolved and "✓" or "●"
+    opts.sign_hl_group = comment.resolved and "Comment" or "DiagnosticInfo"
+    opts.number_hl_group = comment.resolved and "Comment" or "DiagnosticInfo"
+  end
+
+  local ok = pcall(vim.api.nvim_buf_set_extmark, buf, COMMENT_NS, line, 0, opts)
+  if not ok and wants_sign then
+    opts.sign_text = nil
+    opts.sign_hl_group = nil
+    ok = pcall(vim.api.nvim_buf_set_extmark, buf, COMMENT_NS, line, 0, opts)
+  end
+
+  return ok, wants_sign, wants_virtual_text
+end
+
+function M.render_comment_markers(file, comments)
+  local entries = marker_buffers(file)
+  if #entries == 0 then
     return nil, "no valid buffer for comment markers"
   end
 
-  vim.api.nvim_buf_clear_namespace(buf, COMMENT_NS, 0, -1)
+  local buffers = {}
+  for _, entry in ipairs(entries) do
+    local buf = entry.buf
+    table.insert(buffers, buf)
+    vim.api.nvim_buf_clear_namespace(buf, COMMENT_NS, 0, -1)
+  end
 
   local rendering = config.get().rendering or {}
   local signs_enabled = rendering.signs ~= false
   local virtual_text_enabled = rendering.virtual_text ~= false
-  local created = { signs = 0, virtual_text = 0, floats = 0, namespace = COMMENT_NS, buffer = buf }
+  local created = {
+    signs = 0,
+    virtual_text = 0,
+    floats = 0,
+    namespace = COMMENT_NS,
+    buffer = buffers[1],
+    buffers = buffers,
+  }
 
   if not signs_enabled and not virtual_text_enabled then
     return created
   end
 
-  local line_count = math.max(vim.api.nvim_buf_line_count(buf), 1)
-  for _, comment in ipairs(comments or {}) do
-    local anchor = comment.anchor or {}
-    if not file or not anchor.file or anchor.file == file then
-      local line = math.min(marker_line(comment), line_count - 1)
-      local opts = {
-        hl_group = comment.resolved and "Comment" or "DiagnosticInfo",
-        right_gravity = false,
-      }
-      local wants_virtual_text = virtual_text_enabled
-      local wants_sign = signs_enabled
-      if wants_virtual_text then
-        opts.virt_text =
-          { { marker_text(comment), comment.resolved and "Comment" or "DiagnosticInfo" } }
-        opts.virt_text_pos = "eol"
-      end
-      if wants_sign then
-        opts.sign_text = comment.resolved and "✓" or "●"
-        opts.sign_hl_group = comment.resolved and "Comment" or "DiagnosticInfo"
-        opts.number_hl_group = comment.resolved and "Comment" or "DiagnosticInfo"
-      end
-      local ok = pcall(vim.api.nvim_buf_set_extmark, buf, COMMENT_NS, line, 0, opts)
-      if not ok and wants_sign then
-        opts.sign_text = nil
-        opts.sign_hl_group = nil
-        ok = pcall(vim.api.nvim_buf_set_extmark, buf, COMMENT_NS, line, 0, opts)
-      end
-      if ok then
-        if wants_virtual_text then
-          created.virtual_text = created.virtual_text + 1
-        end
-        if wants_sign then
-          created.signs = created.signs + 1
+  for _, entry in ipairs(entries) do
+    local buf = entry.buf
+    for _, comment in ipairs(comments or {}) do
+      local anchor = comment.anchor or {}
+      local side = anchor.side
+      local side_matches = not entry.side or not side or side == "none" or side == entry.side
+      if side_matches and (not file or not anchor.file or anchor.file == file) then
+        local ok, wants_sign, wants_virtual_text = place_marker(buf, comment, rendering)
+        if ok then
+          if wants_virtual_text then
+            created.virtual_text = created.virtual_text + 1
+          end
+          if wants_sign then
+            created.signs = created.signs + 1
+          end
         end
       end
     end

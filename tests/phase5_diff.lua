@@ -59,8 +59,9 @@ vim.notify = function(message, level, opts)
 end
 
 api.setup({ storage = { dir = vim.fn.tempname() }, sidebar = { width = 24 } })
-assert_eq(vim.fn.exists(":CodeReviewOpen"), 2, "CodeReviewOpen command registered")
-assert_eq(vim.fn.exists(":CodeReviewRefresh"), 2, "CodeReviewRefresh command registered")
+assert_eq(vim.fn.exists(":CodeReview"), 2, "CodeReview command registered")
+assert_eq(vim.fn.exists(":CodeReviewOpen"), 0, "CodeReviewOpen command not registered")
+assert_eq(vim.fn.exists(":CodeReviewRefresh"), 0, "CodeReviewRefresh command not registered")
 
 local available, availability = diff.is_available()
 if vim.fn.exists(":CodeDiff") ~= 2 then

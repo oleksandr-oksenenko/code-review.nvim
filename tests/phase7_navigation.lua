@@ -61,6 +61,7 @@ end
 local storage = vim.fn.tempname()
 api.setup({ storage = { dir = storage }, sidebar = { width = 24 } })
 
+assert_eq(vim.fn.exists(":CodeReview"), 2, "CodeReview command registered")
 for _, name in ipairs({
   "CodeReviewOpen",
   "CodeReviewClose",
@@ -69,7 +70,7 @@ for _, name in ipairs({
   "CodeReviewPrevComment",
   "CodeReviewAddComment",
 }) do
-  assert_eq(vim.fn.exists(":" .. name), 2, name .. " registered")
+  assert_eq(vim.fn.exists(":" .. name), 0, name .. " not registered")
 end
 
 local no_session_file, no_session_err = workspace.next_file()
@@ -177,10 +178,9 @@ local diff_maps = {}
 for _, map in ipairs(vim.api.nvim_buf_get_keymap(state.buffers.diff, "n")) do
   diff_maps[map.lhs] = true
 end
-assert_truthy(diff_maps["]f"], "]f mapped in diff buffer")
-assert_truthy(diff_maps["[f"], "[f mapped in diff buffer")
-assert_truthy(diff_maps["]c"], "]c mapped in diff buffer")
-assert_truthy(diff_maps["[c"], "[c mapped in diff buffer")
+for _, lhs in ipairs({ "]f", "[f", "]c", "[c", "a", "e", "R", "K", "d" }) do
+  assert_eq(diff_maps[lhs], nil, lhs .. " is not mapped in diff buffer")
+end
 
 api.close()
 

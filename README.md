@@ -90,9 +90,6 @@ require("code-review").setup({
   storage = {
     dir = vim.fn.stdpath("data") .. "/code-review.nvim",
   },
-  keymaps = {
-    enabled = true,
-  },
   export = {
     include_context = true,
     context_lines = 3,
@@ -113,10 +110,10 @@ require("code-review").setup({
 Open a review from inside a Git work tree:
 
 ```vim
-:CodeReviewOpen                  " unstaged tracked-file changes
-:CodeReviewOpenStaged            " staged changes
-:CodeReviewOpenRange main HEAD   " main...HEAD by default
-:CodeReviewOpenCommit HEAD       " one commit
+:CodeReview open                    " unstaged tracked-file changes
+:CodeReview open staged             " staged changes
+:CodeReview open range main HEAD    " main...HEAD by default
+:CodeReview open commit HEAD        " one commit
 ```
 
 The workspace opens CodeDiff's own explorer/sidebar. Press `<CR>` in CodeDiff's explorer to select a file.
@@ -124,16 +121,15 @@ The workspace opens CodeDiff's own explorer/sidebar. Press `<CR>` in CodeDiff's 
 Add comments from the diff/current file buffer:
 
 ```vim
-:CodeReviewAddComment      " line comment, or range comment with a visual range
-:CodeReviewAddFileComment  " file-level comment
+:CodeReview comment add    " line comment, or range comment with a visual range
 ```
 
 Export comments as Markdown:
 
 ```vim
-:CodeReviewExportPreview
-:CodeReviewExportClipboard
-:CodeReviewExport review-feedback.md
+:CodeReview export preview
+:CodeReview export clipboard
+:CodeReview export review-feedback.md
 ```
 
 Programmatic API example:
@@ -144,36 +140,35 @@ review.open({ kind = "working_tree" })
 local markdown = review.export() -- returns Markdown when no destination is supplied
 ```
 
-Note: `:CodeReviewExport` without a path also returns Markdown through the Lua API path internally, but the Ex command does not display it. Use `:CodeReviewExportPreview`, `:CodeReviewExportClipboard`, or pass a file path for visible output.
+Note: `:CodeReview export` with no destination opens a preview. Use `:CodeReview export clipboard` to copy Markdown or `:CodeReview export path/to/review.md` to write a file.
 
 ## Commands
 
 | Command | Description |
 |---|---|
-| `:CodeReviewOpen` | Open a review for unstaged working-tree changes. |
-| `:CodeReviewOpenStaged` | Open a review for staged changes. |
-| `:CodeReviewOpenRange {base} {target}` | Open a revision range review. Uses `base...target` unless configured otherwise. |
-| `:CodeReviewOpenCommit {commit}` | Open a review for a single commit. |
-| `:CodeReviewClose` | Close the review workspace and clear in-memory state. |
-| `:CodeReviewRefresh` | Rediscover changed files and refresh the active session and CodeDiff explorer. |
-| `:CodeReviewAddComment` | Add a line comment, or a range comment when used with a visual range. |
-| `:CodeReviewAddFileComment` | Add a comment for the current file. |
-| `:CodeReviewEditComment` | Edit the comment under the cursor. |
-| `:CodeReviewDeleteComment` | Delete the comment under the cursor. |
-| `:CodeReviewToggleResolved` | Toggle resolved/open state for the comment under the cursor. |
-| `:CodeReviewShowComment` | Show the comment under the cursor in a float. |
-| `:CodeReviewNextComment` | Jump to the next comment. |
-| `:CodeReviewPrevComment` | Jump to the previous comment. |
-| `:CodeReviewExport [path]` | Write Markdown to `path`; without `path`, returns Markdown only to callers. |
-| `:CodeReviewExportClipboard` | Copy Markdown export to `+` and unnamed registers. |
-| `:CodeReviewExportPreview` | Open Markdown export in a scratch preview split. |
-| `:CodeReviewSessions` | List persisted sessions by update time. |
-| `:CodeReviewClear` | Delete persisted session JSON files and clear active state. |
-| `:CodeReviewHealth` | Run `:checkhealth code-review`. |
+| `:CodeReview open` | Open a review for unstaged working-tree changes. |
+| `:CodeReview open staged` | Open a review for staged changes. |
+| `:CodeReview open range {base} {target}` | Open a revision range review. Uses `base...target` unless configured otherwise. |
+| `:CodeReview open commit {commit}` | Open a review for a single commit. |
+| `:CodeReview close` | Close the review workspace and clear in-memory state. |
+| `:CodeReview refresh` | Rediscover changed files and refresh the active session and CodeDiff explorer. |
+| `:CodeReview comment add` | Add a line comment, or a range comment when used with a visual range. |
+| `:CodeReview comment edit` | Edit the comment under the cursor. |
+| `:CodeReview comment delete` | Delete the comment under the cursor. |
+| `:CodeReview comment resolve` | Toggle resolved/open state for the comment under the cursor. |
+| `:CodeReview comment show` | Show the comment under the cursor in a float. |
+| `:CodeReview comment next` | Jump to the next comment. |
+| `:CodeReview comment prev` | Jump to the previous comment. |
+| `:CodeReview export [path]` | Write Markdown to `path`; without `path`, opens preview. |
+| `:CodeReview export clipboard` | Copy Markdown export to `+` and unnamed registers. |
+| `:CodeReview export preview` | Open Markdown export in a scratch preview split. |
+| `:CodeReview sessions` | List persisted sessions by update time. |
+| `:CodeReview clear` | Delete persisted session JSON files and clear active state. |
+| `:CodeReview health` | Run `:checkhealth code-review`. |
 
 ## Keymaps
 
-Review keymaps are buffer-local in diff/review buffers when `keymaps.enabled` is not `false`. CodeDiff explorer mappings come from CodeDiff itself.
+`code-review.nvim` does not install review-buffer keymaps by default. Use the `:CodeReview ...` command interface for review actions. CodeDiff explorer mappings come from CodeDiff itself.
 
 CodeDiff explorer/sidebar:
 
@@ -183,21 +178,7 @@ CodeDiff explorer/sidebar:
 | `i` | Toggle CodeDiff list/tree view. |
 | `zR` / `zM` | Open / close CodeDiff tree folds. |
 
-Diff/current review buffer:
-
-| Key | Action |
-|---|---|
-| `a` | Add a line comment. |
-| visual `a` | Add a range comment. |
-| `A` | Add a file comment. |
-| `e` | Edit comment under cursor. |
-| `d` | Delete comment under cursor. |
-| `R` | Toggle comment resolved/open. |
-| `K` | Show comment under cursor. |
-| `]f` | Next changed file. |
-| `[f` | Previous changed file. |
-| `]c` | Next review comment. |
-| `[c` | Previous review comment. |
+Comment popups opened by `:CodeReview comment show` can be closed with `q` or `<Esc>`.
 
 ## Session storage
 
@@ -211,7 +192,7 @@ The session id is derived from the repository root, branch, target kind, base re
 
 Stored session data includes repository metadata, target metadata, changed files, comments, anchors, snippets when available, timestamps, and resolved state. It is local editor data; it is not submitted to GitHub/GitLab and is not committed unless you explicitly copy it into your repository.
 
-Use `:CodeReviewSessions` to list sessions and `:CodeReviewClear` to remove all persisted sessions from the configured storage directory.
+Use `:CodeReview sessions` to list sessions and `:CodeReview clear` to remove all persisted sessions from the configured storage directory.
 
 ## Markdown export
 
@@ -286,7 +267,7 @@ Run:
 or:
 
 ```vim
-:CodeReviewHealth
+:CodeReview health
 ```
 
 The health check reports:
@@ -305,8 +286,8 @@ A CodeDiff warning means session/comment/export functionality can still work, bu
 ### No changed files are shown
 
 - Confirm you are inside a Git work tree.
-- `:CodeReviewOpen` currently discovers unstaged tracked-file changes from `git diff`; untracked files are not included yet.
-- Use `:CodeReviewOpenStaged` for staged changes.
+- `:CodeReview open` currently discovers unstaged tracked-file changes from `git diff`; untracked files are not included yet.
+- Use `:CodeReview open staged` for staged changes.
 - For ranges, verify both revisions exist: `git rev-parse main HEAD`.
 
 ### CodeDiff does not open
@@ -322,13 +303,13 @@ CodeDiff does not currently expose stable public cursor-to-old/new-line metadata
 
 ### Export command appears to do nothing
 
-Use `:CodeReviewExportPreview`, `:CodeReviewExportClipboard`, or `:CodeReviewExport path/to/review.md`. The no-argument Ex command returns Markdown through the internal Lua call but has no visible command-line output.
+Use `:CodeReview export preview`, `:CodeReview export clipboard`, or `:CodeReview export path/to/review.md`.
 
 ### Sessions are missing or stale
 
 - Check `storage.dir` and `:checkhealth code-review` for writability.
 - Sessions are scoped by repository, branch, target kind, base/target revisions, and range notation. Changing branches or target scope creates a different session id.
-- Use `:CodeReviewClear` if you want to remove all local review sessions.
+- Use `:CodeReview clear` if you want to remove all local review sessions.
 
 ## Current limitations
 

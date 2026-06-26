@@ -25,9 +25,6 @@ M.defaults = {
   storage = {
     dir = default_storage_dir(),
   },
-  keymaps = {
-    enabled = true,
-  },
   export = {
     include_context = true,
     context_lines = 3,
@@ -77,13 +74,6 @@ local function validate_options(opts)
     validate_type("diff", opts.diff, "table")
     if opts.diff.provider ~= nil then
       validate_type("diff.provider", opts.diff.provider, "string")
-    end
-  end
-
-  if opts.keymaps ~= nil then
-    validate_type("keymaps", opts.keymaps, "table")
-    if opts.keymaps.enabled ~= nil then
-      validate_type("keymaps.enabled", opts.keymaps.enabled, "boolean")
     end
   end
 
