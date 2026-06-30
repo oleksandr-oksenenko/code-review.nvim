@@ -115,6 +115,16 @@ vim.api.nvim_create_user_command("CodeDiff", function()
   vim.cmd("rightbelow split")
 end, { force = true })
 
+local previous_cwd = vim.fn.getcwd()
+vim.cmd("cd " .. vim.fn.fnameescape(repo))
+vim.cmd("CodeReview")
+vim.cmd("cd " .. vim.fn.fnameescape(previous_cwd))
+assert_truthy(state.session.files["a.lua"], "bare CodeReview discovers a.lua")
+assert_truthy(state.session.files["b.lua"], "bare CodeReview discovers b.lua")
+assert_eq(#code_diff_calls, 1, "bare CodeReview invokes CodeDiff explorer")
+api.close()
+code_diff_calls = {}
+
 local opened = assert(api.open({ kind = "working_tree", cwd = repo }))
 assert_eq(sidebar.is_open() and true or false, false, "api.open does not open custom sidebar")
 assert_eq(#code_diff_calls, 1, "api.open invokes CodeDiff explorer")

@@ -96,7 +96,8 @@ require("code-review").setup({
   },
   rendering = {
     signs = true,
-    virtual_text = true,
+    virtual_text = false,
+    virtual_lines = true,
     floats = true,
   },
   git = {
@@ -110,6 +111,7 @@ require("code-review").setup({
 Open a review from inside a Git work tree:
 
 ```vim
+:CodeReview                         " same as :CodeReview open
 :CodeReview open                    " unstaged tracked-file changes
 :CodeReview open staged             " staged changes
 :CodeReview open range main HEAD    " main...HEAD by default
@@ -146,6 +148,7 @@ Note: `:CodeReview export` with no destination opens a preview. Use `:CodeReview
 
 | Command | Description |
 |---|---|
+| `:CodeReview` | Open a review for unstaged working-tree changes. |
 | `:CodeReview open` | Open a review for unstaged working-tree changes. |
 | `:CodeReview open staged` | Open a review for staged changes. |
 | `:CodeReview open range {base} {target}` | Open a revision range review. Uses `base...target` unless configured otherwise. |
@@ -178,7 +181,10 @@ CodeDiff explorer/sidebar:
 | `i` | Toggle CodeDiff list/tree view. |
 | `zR` / `zM` | Open / close CodeDiff tree folds. |
 
-Comment popups opened by `:CodeReview comment show` can be closed with `q` or `<Esc>`.
+Comment markers render as sign-column markers and GitHub-style virtual-line
+blocks under commented code by default. Compact end-of-line virtual text can be
+enabled with `rendering.virtual_text`. Comment popups opened by
+`:CodeReview comment show` can be closed with `q` or `<Esc>`.
 
 ## Session storage
 

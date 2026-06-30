@@ -387,6 +387,37 @@ local function marker_text(comment)
   return string.format("● %s%s", status, body ~= "" and ": " .. body or "")
 end
 
+local function comment_status(comment)
+  if comment.resolved then
+    return "resolved"
+  end
+  return tostring(comment.type or "comment")
+end
+
+local function comment_block_lines(comment)
+  local hl_group = comment.resolved and "Comment" or "DiagnosticInfo"
+  local lines = {
+    { { "  ┌─ " .. comment_status(comment), hl_group } },
+  }
+
+  for _, line in ipairs(vim.split(tostring(comment.body or ""), "\n", { plain = true })) do
+    if line ~= "" then
+      table.insert(lines, { { "  │ " .. line, hl_group } })
+    end
+  end
+
+  if comment.suggestion and comment.suggestion ~= "" then
+    table.insert(lines, { { "  │", hl_group } })
+    table.insert(lines, { { "  │ suggestion:", hl_group } })
+    for _, line in ipairs(vim.split(tostring(comment.suggestion), "\n", { plain = true })) do
+      table.insert(lines, { { "  │   " .. line, hl_group } })
+    end
+  end
+
+  table.insert(lines, { { "  └─", hl_group } })
+  return lines
+end
+
 local function codediff_file_from_url(bufname)
   local _, _, path = tostring(bufname or ""):match("^codediff:///(.-)///([^/]+)/(.+)$")
   return path
@@ -461,11 +492,15 @@ local function place_marker(buf, comment, rendering)
   }
 
   local wants_virtual_text = rendering.virtual_text ~= false
+  local wants_virtual_lines = rendering.virtual_lines ~= false
   local wants_sign = rendering.signs ~= false
   if wants_virtual_text then
     opts.virt_text =
       { { marker_text(comment), comment.resolved and "Comment" or "DiagnosticInfo" } }
     opts.virt_text_pos = "eol"
+  end
+  if wants_virtual_lines then
+    opts.virt_lines = comment_block_lines(comment)
   end
   if wants_sign then
     opts.sign_text = comment.resolved and "✓" or "●"
@@ -480,7 +515,7 @@ local function place_marker(buf, comment, rendering)
     ok = pcall(vim.api.nvim_buf_set_extmark, buf, COMMENT_NS, line, 0, opts)
   end
 
-  return ok, wants_sign, wants_virtual_text
+  return ok, wants_sign, wants_virtual_text, wants_virtual_lines
 end
 
 function M.render_comment_markers(file, comments)
@@ -499,16 +534,18 @@ function M.render_comment_markers(file, comments)
   local rendering = config.get().rendering or {}
   local signs_enabled = rendering.signs ~= false
   local virtual_text_enabled = rendering.virtual_text ~= false
+  local virtual_lines_enabled = rendering.virtual_lines ~= false
   local created = {
     signs = 0,
     virtual_text = 0,
+    virtual_lines = 0,
     floats = 0,
     namespace = COMMENT_NS,
     buffer = buffers[1],
     buffers = buffers,
   }
 
-  if not signs_enabled and not virtual_text_enabled then
+  if not signs_enabled and not virtual_text_enabled and not virtual_lines_enabled then
     return created
   end
 
@@ -519,10 +556,14 @@ function M.render_comment_markers(file, comments)
       local side = anchor.side
       local side_matches = not entry.side or not side or side == "none" or side == entry.side
       if side_matches and (not file or not anchor.file or anchor.file == file) then
-        local ok, wants_sign, wants_virtual_text = place_marker(buf, comment, rendering)
+        local ok, wants_sign, wants_virtual_text, wants_virtual_lines =
+          place_marker(buf, comment, rendering)
         if ok then
           if wants_virtual_text then
             created.virtual_text = created.virtual_text + 1
+          end
+          if wants_virtual_lines then
+            created.virtual_lines = created.virtual_lines + 1
           end
           if wants_sign then
             created.signs = created.signs + 1

@@ -182,7 +182,9 @@ local function dispatch(args)
   local parts = args.fargs
   local command = parts[1]
 
-  if command == "open" then
+  if not command then
+    open_command({ "open" })
+  elseif command == "open" then
     open_command(parts)
   elseif command == "close" then
     api().close()

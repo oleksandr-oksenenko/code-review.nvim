@@ -31,7 +31,8 @@ M.defaults = {
   },
   rendering = {
     signs = true,
-    virtual_text = true,
+    virtual_text = false,
+    virtual_lines = true,
     floats = true,
   },
   git = {
@@ -89,7 +90,7 @@ local function validate_options(opts)
 
   if opts.rendering ~= nil then
     validate_type("rendering", opts.rendering, "table")
-    for _, key in ipairs({ "signs", "virtual_text", "floats" }) do
+    for _, key in ipairs({ "signs", "virtual_text", "virtual_lines", "floats" }) do
       if opts.rendering[key] ~= nil then
         validate_type("rendering." .. key, opts.rendering[key], "boolean")
       end

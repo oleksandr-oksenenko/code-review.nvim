@@ -44,7 +44,7 @@ vim.notify = function() end
 local storage = vim.fn.tempname()
 api.setup({
   storage = { dir = storage },
-  rendering = { signs = true, virtual_text = true, floats = true },
+  rendering = { signs = true, virtual_text = true, virtual_lines = true, floats = true },
 })
 
 assert_eq(vim.fn.exists(":CodeReview"), 2, "CodeReview command registered")
@@ -96,6 +96,7 @@ assert_eq(line_comment.anchor.line_start, 2, "line comment start")
 local range_comment = assert(comments.create({
   type = "suggestion",
   body = "range idea",
+  suggestion = "local b = 4\nreturn a + b",
   line1 = 2,
   line2 = 3,
   range = 2,
@@ -127,6 +128,7 @@ assert_eq(#loaded.comments, 2, "mutation persisted")
 local rendered = assert(comments.render("a.lua"))
 assert_eq(rendered.signs, 2, "sign markers created")
 assert_eq(rendered.virtual_text, 2, "virtual text markers created")
+assert_eq(rendered.virtual_lines, 2, "virtual line comment blocks created")
 for _, lhs in ipairs({ "a", "e", "R", "K", "]f", "[f", "]c", "[c", "d" }) do
   local mapped = vim.fn.maparg(lhs, "n", false, true)
   assert_eq(mapped.lhs, nil, lhs .. " is not mapped in review buffers")
@@ -152,6 +154,13 @@ local marks =
   vim.api.nvim_buf_get_extmarks(buf, diff.comment_namespace(), 0, -1, { details = true })
 assert_eq(#marks, 2, "extmark count")
 assert_truthy(marks[1][4].virt_text, "virt text detail present")
+assert_truthy(marks[1][4].virt_lines, "virt lines detail present")
+local block_text = vim.inspect(marks[1][4].virt_lines)
+assert_truthy(block_text:match("edited problem"), "virtual line block includes body")
+assert_truthy(block_text:match("issue"), "virtual line block includes comment type")
+local suggestion_block_text = vim.inspect(marks[2][4].virt_lines)
+assert_truthy(suggestion_block_text:match("suggestion:"), "virtual line block labels suggestions")
+assert_truthy(suggestion_block_text:match("local b = 4"), "virtual line block includes suggestion")
 
 vim.api.nvim_buf_set_name(buf, repo .. "/a.lua")
 local review_win = vim.api.nvim_get_current_win()
@@ -172,11 +181,12 @@ vim.api.nvim_win_close(old_win, true)
 
 api.setup({
   storage = { dir = storage },
-  rendering = { signs = false, virtual_text = true, floats = false },
+  rendering = { signs = false, virtual_text = true, virtual_lines = true, floats = false },
 })
 local rendered_no_signs = assert(comments.render("a.lua"))
 assert_eq(rendered_no_signs.signs, 0, "disabled signs create no sign markers")
 assert_eq(rendered_no_signs.virtual_text, 2, "virtual text still created")
+assert_eq(rendered_no_signs.virtual_lines, 2, "virtual lines still created")
 marks = vim.api.nvim_buf_get_extmarks(buf, diff.comment_namespace(), 0, -1, { details = true })
 assert_eq(marks[1][4].sign_text, nil, "sign text detail absent when signs disabled")
 local float_win, float_err = comments.show({ id = line_comment.id })
@@ -185,13 +195,15 @@ assert_truthy(tostring(float_err):match("disabled"), "disabled float error")
 
 api.setup({
   storage = { dir = storage },
-  rendering = { signs = true, virtual_text = false, floats = true },
+  rendering = { signs = true, virtual_text = false, virtual_lines = false, floats = true },
 })
 local rendered_no_virtual = assert(comments.render("a.lua"))
 assert_eq(rendered_no_virtual.signs, 2, "signs still created")
 assert_eq(rendered_no_virtual.virtual_text, 0, "disabled virtual text creates no virtual markers")
+assert_eq(rendered_no_virtual.virtual_lines, 0, "disabled virtual lines create no comment blocks")
 marks = vim.api.nvim_buf_get_extmarks(buf, diff.comment_namespace(), 0, -1, { details = true })
 assert_eq(marks[1][4].virt_text, nil, "virt text detail absent when disabled")
+assert_eq(marks[1][4].virt_lines, nil, "virt lines detail absent when disabled")
 
 local old_side = assert(comments.create({
   type = "question",
