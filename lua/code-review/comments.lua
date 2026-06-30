@@ -73,12 +73,32 @@ local function input_type(opts, cb)
   vim.ui.select(comment_types(), { prompt = "Comment type", default = default_type() }, cb)
 end
 
+local function snacks_input()
+  local snacks = rawget(_G, "Snacks")
+  if type(snacks) ~= "table" then
+    local ok, module = pcall(require, "snacks")
+    if ok then
+      snacks = module
+    end
+  end
+
+  local input = type(snacks) == "table" and snacks.input or nil
+  if type(input) == "function" then
+    return input
+  end
+  if type(input) == "table" and type(input.input) == "function" then
+    return input.input
+  end
+  return nil
+end
+
 local function input_body(opts, cb)
   if opts.body then
     cb(opts.body)
     return
   end
-  vim.ui.input({ prompt = "Comment: " }, cb)
+  local input = snacks_input() or vim.ui.input
+  input({ prompt = "Comment: ", default = opts.default }, cb)
 end
 
 local function normalize_create_opts(opts)
@@ -294,7 +314,7 @@ function M.edit(id_or_opts, callback)
     return nil, err
   end
 
-  input_body({ body = opts.body }, function(body)
+  input_body({ body = opts.body, default = comment.body }, function(body)
     if not body or body == "" then
       if callback then
         callback(nil, "comment body is required")

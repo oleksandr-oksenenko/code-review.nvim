@@ -109,6 +109,24 @@ local file_comment = assert(comments.create({ scope = "file", type = "note", bod
 assert_eq(file_comment.scope, "file", "file comment scope")
 assert_eq(file_comment.anchor.side, "none", "file comment side")
 
+local previous_snacks = package.loaded.snacks
+local snacks_inputs = {}
+package.loaded.snacks = {
+  input = function(opts, cb)
+    table.insert(snacks_inputs, opts)
+    cb(opts.default or "snacks body")
+  end,
+}
+local snacks_comment = assert(comments.create({ type = "question" }))
+assert_eq(snacks_comment.body, "snacks body", "create uses Snacks input body")
+local snacks_edited = assert(comments.edit({ id = snacks_comment.id }))
+assert_eq(snacks_edited.body, "snacks body", "edit uses Snacks input default body")
+assert_eq(#snacks_inputs, 2, "Snacks input used for create and edit")
+assert_eq(snacks_inputs[1].prompt, "Comment: ", "Snacks create prompt")
+assert_eq(snacks_inputs[2].default, "snacks body", "Snacks edit default")
+comments.delete({ id = snacks_comment.id })
+package.loaded.snacks = previous_snacks
+
 assert_eq(#api.list_comments(), 3, "comment count")
 local loaded = assert(sessions.load(session.id))
 assert_eq(#loaded.comments, 3, "comments persisted after creation")

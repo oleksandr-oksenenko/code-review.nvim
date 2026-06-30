@@ -184,6 +184,9 @@ blocks under commented code by default. Compact end-of-line virtual text can be
 enabled with rendering.virtual_text. Comment popups opened by :CodeReview
 comment show can be closed with q or <Esc>.
 
+When snacks.nvim is available, comment body prompts use Snacks input. Otherwise
+they fall back to vim.ui.input.
+
 ==============================================================================
 SESSIONS                                          *code-review.nvim-sessions*
 
