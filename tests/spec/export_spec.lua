@@ -64,7 +64,7 @@ end
 
 local session = {
   schema_version = 1,
-  id = "phase8",
+  id = "export",
   repo = { root = "/tmp/repo", name = "repo" },
   target = {
     kind = "range",
@@ -162,4 +162,4 @@ local command_path = vim.fn.tempname() .. "/command-review.md"
 vim.cmd("CodeReview export " .. vim.fn.fnameescape(command_path))
 assert_eq(vim.fn.filereadable(command_path), 1, "export command writes file")
 
-print("phase8 export checks passed")
+print("export checks passed")

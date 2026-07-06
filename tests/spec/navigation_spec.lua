@@ -84,8 +84,8 @@ local repo = vim.fn.tempname()
 vim.fn.mkdir(repo, "p")
 run(repo, { "git", "init" })
 run(repo, { "git", "checkout", "-B", "main" })
-run(repo, { "git", "config", "user.email", "phase7@example.invalid" })
-run(repo, { "git", "config", "user.name", "Phase 7" })
+run(repo, { "git", "config", "user.email", "navigation@example.invalid" })
+run(repo, { "git", "config", "user.name", "Navigation Spec" })
 write(repo .. "/a.lua", { "local a = 1", "return a" })
 write(repo .. "/b.lua", { "local b = 1", "return b" })
 run(repo, { "git", "add", "." })
@@ -184,4 +184,4 @@ end
 
 api.close()
 
-print("phase7 navigation checks passed")
+print("navigation checks passed")

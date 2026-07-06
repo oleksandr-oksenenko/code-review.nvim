@@ -57,8 +57,8 @@ vim.fn.mkdir(tmp, "p")
 
 run(tmp, { "git", "init" })
 run(tmp, { "git", "checkout", "-B", "main" })
-run(tmp, { "git", "config", "user.email", "phase2@example.invalid" })
-run(tmp, { "git", "config", "user.name", "Phase 2" })
+run(tmp, { "git", "config", "user.email", "git@example.invalid" })
+run(tmp, { "git", "config", "user.name", "Git Spec" })
 write(tmp .. "/a.txt", { "one" })
 write(tmp .. "/base.txt", { "base" })
 run(tmp, { "git", "add", "." })
@@ -118,4 +118,4 @@ local files, non_git_err = git.changed_files({ kind = "working_tree" }, { cwd = 
 assert_eq(files, nil, "non-git result")
 assert_truthy(non_git_err and non_git_err:match("not inside a Git work tree"), "non-git error")
 
-print("phase2 git checks passed")
+print("git checks passed")
